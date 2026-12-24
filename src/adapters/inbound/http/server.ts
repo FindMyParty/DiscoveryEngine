@@ -5,11 +5,12 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { AppError } from "../../../shared/errors.js";
 import { loggerConfig } from "../../../shared/logger.js";
-import healthRoutes from "./routes/health.js";
+import healthRoutes, { type DependencyChecker } from "./routes/health.js";
 import metricsRoutes from "./routes/metrics.js";
 
 interface BuildServerOptions {
-  dependencyCheckers?: Record<string, () => Promise<string>>;
+  dependencyCheckers?: Record<string, DependencyChecker>;
+  healthCheckTimeoutMs?: number;
 }
 
 const errorSchema = {
@@ -70,6 +71,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   await fastify.register(healthRoutes, {
     dependencyCheckers: options.dependencyCheckers ?? {},
+    checkTimeoutMs: options.healthCheckTimeoutMs,
   });
 
   await fastify.register(metricsRoutes);

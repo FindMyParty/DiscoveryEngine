@@ -21,19 +21,19 @@ const profileSchema = z.object({
   updatedAt: z.date(),
 });
 
-type ProfileData = z.infer<typeof profileSchema>;
+export type ProfileData = z.infer<typeof profileSchema>;
 
 export class Profile {
   readonly id: string;
-  isActive: boolean;
-  isDM: boolean;
-  isPlayer: boolean;
-  isRemote: boolean;
-  experience: ExperienceType;
-  latitude: number | null;
-  longitude: number | null;
+  readonly isActive: boolean;
+  readonly isDM: boolean;
+  readonly isPlayer: boolean;
+  readonly isRemote: boolean;
+  readonly experience: ExperienceType;
+  readonly latitude: number | null;
+  readonly longitude: number | null;
   readonly createdAt: Date;
-  updatedAt: Date;
+  readonly updatedAt: Date;
 
   constructor(data: ProfileData) {
     this.id = data.id;
@@ -73,6 +73,10 @@ export class Profile {
     });
   }
 
+  static fromEvent(data: ProfileData): Profile {
+    return new Profile(profileSchema.parse(data));
+  }
+
   static fromPersistence(row: {
     id: string;
     is_active: boolean;
@@ -99,26 +103,6 @@ export class Profile {
         updatedAt: row.updated_at,
       }),
     );
-  }
-
-  update(data: {
-    isActive: boolean;
-    isDM: boolean;
-    isPlayer: boolean;
-    isRemote: boolean;
-    experience: ExperienceType;
-    latitude: number | null;
-    longitude: number | null;
-  }): this {
-    this.isActive = data.isActive;
-    this.isDM = data.isDM;
-    this.isPlayer = data.isPlayer;
-    this.isRemote = data.isRemote;
-    this.experience = data.experience;
-    this.latitude = data.latitude;
-    this.longitude = data.longitude;
-    this.updatedAt = new Date();
-    return this;
   }
 
   toJSON() {

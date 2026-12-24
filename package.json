@@ -10,7 +10,9 @@
     "dev": "node --env-file=.env --import tsx/esm src/main.ts",
     "dev:watch": "node --env-file=.env --watch --import tsx/esm src/main.ts",
     "set-up": "docker compose up -d --wait && npm run dev:watch",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test:e2e": "node tests/e2e/ecosystem.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

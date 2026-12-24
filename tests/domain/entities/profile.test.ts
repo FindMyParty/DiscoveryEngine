@@ -90,13 +90,12 @@ describe("Profile entity", () => {
     });
   });
 
-  describe("update", () => {
-    it("updates all mutable fields and bumps updatedAt", async () => {
-      const profile = Profile.create({ id: VALID_UUID, isActive: true });
-      const originalUpdatedAt = profile.updatedAt;
-
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      profile.update({
+  describe("Profile.fromEvent", () => {
+    it("keeps the createdAt and updatedAt dates from the event", () => {
+      const createdAt = new Date("2026-01-01T00:00:00.000Z");
+      const updatedAt = new Date("2026-02-01T00:00:00.000Z");
+      const profile = Profile.fromEvent({
+        id: VALID_UUID,
         isActive: false,
         isDM: true,
         isPlayer: false,
@@ -104,13 +103,32 @@ describe("Profile entity", () => {
         experience: Experience.VETERAN,
         latitude: 10,
         longitude: 20,
+        createdAt,
+        updatedAt,
       });
 
       expect(profile.isActive).toBe(false);
-      expect(profile.isDM).toBe(true);
-      expect(profile.isRemote).toBe(true);
-      expect(profile.experience).toBe(Experience.VETERAN);
-      expect(profile.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
+      expect(profile.latitude).toBe(10);
+      expect(profile.createdAt.getTime()).toBe(createdAt.getTime());
+      expect(profile.updatedAt.getTime()).toBe(updatedAt.getTime());
+    });
+
+    it("throws when id is not a valid UUID", () => {
+      const now = new Date();
+      expect(() =>
+        Profile.fromEvent({
+          id: "not-a-uuid",
+          isActive: true,
+          isDM: false,
+          isPlayer: true,
+          isRemote: false,
+          experience: Experience.BEGINNER,
+          latitude: null,
+          longitude: null,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      ).toThrow();
     });
   });
 

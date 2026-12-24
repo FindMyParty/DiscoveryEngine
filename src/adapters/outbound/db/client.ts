@@ -21,6 +21,12 @@ export interface Database {
     profile_id_2: string;
     matched_at: Date;
   };
+  swipes: {
+    requester_id: string;
+    target_id: string;
+    liked: boolean;
+    swiped_at: ColumnType<Date, Date | undefined, Date>;
+  };
 }
 
 const pool = new Pool({ connectionString: env.DATABASE_URL });

@@ -76,4 +76,24 @@ describe("GET /health", () => {
 
     await server.close();
   });
+
+  it("returns 503 when a dependency checker does not answer within the timeout", async () => {
+    const server = await buildServer({
+      healthCheckTimeoutMs: 50,
+      dependencyCheckers: {
+        postgres: async () => "ok",
+        otel: () => new Promise<string>(() => {}),
+      },
+    });
+
+    const response = await server.inject({ method: "GET", url: "/health" });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({
+      status: "degraded",
+      dependencies: { postgres: "ok", otel: "error" },
+    });
+
+    await server.close();
+  });
 });

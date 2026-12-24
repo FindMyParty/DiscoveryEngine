@@ -1,65 +1,71 @@
-import amqplib from "amqplib";
-import { env } from "../../../config/env.js";
+import amqplib, { type ConfirmChannel } from "amqplib";
 import { logger } from "../../../shared/logger.js";
 import type { IEventPublisher } from "../../../domain/ports/outbound/event-publisher.port.js";
-
-const EXCHANGE_DISCOVERY = "discovery.events";
+import { assertPublishedExchanges, findPublishedExchange } from "../../messaging-topology.js";
 
 export type AmqpConnection = Awaited<ReturnType<typeof amqplib.connect>>;
 
-export async function createAmqpPublisher(options?: {
+export type RoutingPublisherChannel = Pick<ConfirmChannel, "publish">;
+
+export interface AmqpPublisherOptions {
+  url: string;
   onClose?: (err?: Error) => void;
-}): Promise<{
+}
+
+export interface AmqpPublisher {
   publisher: IEventPublisher;
   connection: AmqpConnection;
   close(): Promise<void>;
-}> {
-  const connection = await amqplib.connect(env.RABBITMQ_URL);
+}
 
+export function createRoutingPublisher(channel: RoutingPublisherChannel): IEventPublisher {
+  return {
+    async publish(routingKey: string, payload: object): Promise<void> {
+      const exchange = findPublishedExchange(routingKey);
+      if (!exchange) {
+        throw new Error(`No exchange mapped for routing key "${routingKey}"; event not published`);
+      }
+      logger.debug({ exchange, routingKey }, "Publishing event");
+      await publishWithConfirm(channel, exchange, routingKey, payload);
+    },
+  };
+}
+
+function publishWithConfirm(
+  channel: RoutingPublisherChannel,
+  exchange: string,
+  routingKey: string,
+  payload: object,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const content = Buffer.from(JSON.stringify(payload));
+    channel.publish(exchange, routingKey, content, { persistent: true }, (err) =>
+      err ? reject(err) : resolve(),
+    );
+  });
+}
+
+export async function createAmqpPublisher(options: AmqpPublisherOptions): Promise<AmqpPublisher> {
+  const connection = await amqplib.connect(options.url);
+  listenToConnectionEvents(connection, options.onClose);
+  const channel = await connection.createConfirmChannel();
+  await assertPublishedExchanges(channel);
+  logger.info("RabbitMQ publisher exchanges asserted");
+  const close = () => closeQuietly(channel, connection);
+  return { publisher: createRoutingPublisher(channel), connection, close };
+}
+
+function listenToConnectionEvents(connection: AmqpConnection, onClose?: (err?: Error) => void): void {
   connection.on("close", (err?: Error) => {
     logger.warn({ err }, "RabbitMQ connection closed");
-    options?.onClose?.(err);
+    onClose?.(err);
   });
-
   connection.on("error", (err: Error) => {
     logger.error({ err }, "RabbitMQ connection error");
   });
+}
 
-  const channel = await connection.createConfirmChannel();
-
-  await channel.assertExchange(EXCHANGE_DISCOVERY, "topic", { durable: true });
-  logger.info({ exchange: EXCHANGE_DISCOVERY }, "RabbitMQ exchange asserted");
-
-  const publisher: IEventPublisher = {
-    async publish(routingKey: string, payload: object): Promise<void> {
-      logger.debug({ routingKey }, "Publishing event");
-      return new Promise((resolve, reject) => {
-        const sent = channel.publish(
-          EXCHANGE_DISCOVERY,
-          routingKey,
-          Buffer.from(JSON.stringify(payload)),
-          { persistent: true },
-          (err) => (err ? reject(err) : resolve()),
-        );
-        if (!sent) {
-          reject(new Error("RabbitMQ channel buffer full"));
-        }
-      });
-    },
-  };
-
-  async function close(): Promise<void> {
-    try {
-      await channel.close();
-    } catch {
-      // already closed
-    }
-    try {
-      await connection.close();
-    } catch {
-      // already closed
-    }
-  }
-
-  return { publisher, connection, close };
+async function closeQuietly(channel: ConfirmChannel, connection: AmqpConnection): Promise<void> {
+  await channel.close().catch(() => undefined);
+  await connection.close().catch(() => undefined);
 }
