@@ -4,8 +4,8 @@ services:
     volumes:
       - ./config/otel-collector.yml:/etc/otelcol-contrib/config.yaml
     ports:
-      - "4317:4317"
-      - "4318:4318"
+      - "4327:4317"
+      - "4328:4318"
     depends_on:
       - loki
       - tempo
@@ -15,21 +15,22 @@ services:
     volumes:
       - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
-      - "9090:9090"
+      - "9091:9090"
     depends_on:
       - otel-collector
 
   loki:
     image: grafana/loki:3.0.0
     ports:
-      - "3100:3100"
+      - "3101:3100"
     command: -config.file=/etc/loki/local-config.yaml
 
   tempo:
     image: grafana/tempo:2.4.2
+    volumes:
+      - ./config/tempo.yaml:/etc/tempo.yaml:ro
     ports:
-      - "3200:3200"
-      - "4317"
+      - "3201:3200"
     command: -config.file=/etc/tempo.yaml
 
   grafana:
@@ -38,7 +39,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
     ports:
-      - "3001:3000"
+      - "3031:3000"
     volumes:
       - ./config/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
     depends_on:
